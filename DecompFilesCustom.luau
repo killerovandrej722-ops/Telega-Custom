@@ -404,7 +404,8 @@ startBtn.MouseButton1Click:Connect(function()
 	mode = "custom",
 	ExtraInstances = list,
 	IsModel = false,
-	KillAllScripts = false,     -- явно, на случай если кто-то поменяет SafeMode
+	KillAllScripts = false,
+    SafeMode = false,-- явно, на случай если кто-то поменяет SafeMode
 	BoostFPS = true,            -- отключает 3D-рендер на время сохранения (безвредно)
 	Decompile = true,
 	DecompileTimeout = 2,       -- было 10; 2 сек достаточно для большинства скриптов
