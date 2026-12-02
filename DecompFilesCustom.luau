@@ -25,8 +25,8 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = (gethui and gethui()) or CoreGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 460, 0, 640)
-frame.Position = UDim2.new(0.5, -230, 0.5, -320)
+frame.Size = UDim2.new(0, 460, 0, 560)
+frame.Position = UDim2.new(0.5, -230, 0.5, -280)
 frame.BackgroundColor3 = COL_BG
 frame.BorderSizePixel = 0
 frame.Parent = gui
@@ -124,71 +124,10 @@ Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 4)
 
 Instance.new("UIPadding", searchBox).PaddingLeft = UDim.new(0, 10)
 
--- ============ SETTINGS ============
-local createRow -- объявляется заранее для обработчика настройки персонажей
-local scroll -- FIX: раньше объявлялся ниже, и в обработчике настройки был nil
-local addedCharacters = {}
-local settings = {
-	DecompileScripts = true,
-	IncludePlayerCharacters = false,
-	WhiteScreenSafeMode = true, -- включён по умолчанию
-}
-
-local settingsFrame = Instance.new("Frame")
-settingsFrame.Size = UDim2.new(1, -24, 0, 72)
-settingsFrame.Position = UDim2.new(0, 12, 0, 84)
-settingsFrame.BackgroundColor3 = COL_PANEL
-settingsFrame.BorderSizePixel = 0
-settingsFrame.Parent = frame
-Instance.new("UICorner", settingsFrame).CornerRadius = UDim.new(0, 4)
-
-local settingsLayout = Instance.new("UIListLayout")
-settingsLayout.Padding = UDim.new(0, 2)
-settingsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-settingsLayout.Parent = settingsFrame
-
-local function createSetting(label, key, order)
-	local button = Instance.new("TextButton")
-	button.Size = UDim2.new(1, -12, 0, 22)
-	button.Position = UDim2.new(0, 6, 0, 0)
-	button.BackgroundTransparency = 1
-	button.AutoButtonColor = false
-	button.Font = Enum.Font.Code
-	button.TextSize = 12
-	button.TextXAlignment = Enum.TextXAlignment.Left
-	button.LayoutOrder = order
-	button.Parent = settingsFrame
-
-	local function refresh()
-		button.TextColor3 = settings[key] and COL_TEXT or COL_DIM
-		button.Text = (settings[key] and "[x] " or "[ ] ") .. label
-	end
-
-	button.MouseButton1Click:Connect(function()
-		settings[key] = not settings[key]
-		refresh()
-
-		if key == "IncludePlayerCharacters" and settings[key] and createRow then
-			for _, player in Players:GetPlayers() do
-				local character = player.Character
-				if character and not addedCharacters[character] then
-					addedCharacters[character] = true
-					createRow(character, 0, scroll, nil)
-				end
-			end
-		end
-	end)
-	refresh()
-end
-
-createSetting("Decomp scripts", "DecompileScripts", 1)
-createSetting("Added Models of player", "IncludePlayerCharacters", 2)
-createSetting("Safe mode (White screen)", "WhiteScreenSafeMode", 3)
-
 -- ============ LIST ============
-scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(1, -24, 1, -220)
-scroll.Position = UDim2.new(0, 12, 0, 168)
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, -24, 1, -140)
+scroll.Position = UDim2.new(0, 12, 0, 88)
 scroll.BackgroundTransparency = 1
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 4
@@ -238,7 +177,7 @@ local function nextOrder()
 	return rowCount
 end
 
-createRow = function(instance, depth, parentFrame, parentRow)
+local function createRow(instance, depth, parentFrame, parentRow)
 	local container = Instance.new("Frame")
 	container.Size = UDim2.new(1, 0, 0, 26)
 	container.AutomaticSize = Enum.AutomaticSize.Y
@@ -405,7 +344,6 @@ if pg then
 	table.insert(roots, pg)
 end
 
-
 task.spawn(function()
 	for _, root in roots do
 		createRow(root, 0, scroll, nil)   -- только корень, дети — по клику
@@ -462,67 +400,17 @@ startBtn.MouseButton1Click:Connect(function()
 		return warn("Nothing selected!")
 	end
 	gui:Destroy()
-
-	local safeOverlay
-	if settings.WhiteScreenSafeMode then
-		safeOverlay = Instance.new("ScreenGui")
-		safeOverlay.Name = "DecompileSafeOverlay"
-		safeOverlay.IgnoreGuiInset = true
-		safeOverlay.DisplayOrder = 1000000
-		safeOverlay.ResetOnSpawn = false
-		safeOverlay.Parent = (gethui and gethui()) or CoreGui
-
-		local white = Instance.new("Frame")
-		white.Size = UDim2.fromScale(1, 1)
-		white.BackgroundColor3 = Color3.new(1, 1, 1)
-		white.BorderSizePixel = 0
-		white.Parent = safeOverlay
-	end
-
-	-- FIX: сбрасываем залипшее состояние прошлого (упавшего/прерванного) запуска,
-	-- иначе synsaveinstance молча делает return и ничего не сохраняет
-	local genv = getgenv and getgenv()
-	if genv and genv.USSI then
-		genv.USSI.Running = nil
-		genv.USSI.SavedFiles = {}
-	end
-
-	-- Сохраняем результат в отдельную папку, если executor поддерживает makefolder.
-	-- Если makefolder отсутствует/папка недоступна, используем корень файлового хранилища.
-	local outputFolder = "Decompiled"
-	local outputPath = outputFolder .. "/place_" .. tostring(game.PlaceId) .. ".rbxl"
-	local folderReady = false
-	if makefolder then
-		folderReady = pcall(makefolder, outputFolder)
-	end
-	if not folderReady and isfolder then
-		local okFolder, exists = pcall(isfolder, outputFolder)
-		folderReady = okFolder and exists
-	end
-	if not folderReady then
-		outputPath = "place_" .. tostring(game.PlaceId) .. ".rbxl"
-	end
-
-	local ok, err = pcall(function()
-		synsaveinstance({
-			mode = "custom",
-			FilePath = outputPath,
-			ExtraInstances = list,
-			IsModel = false,
-			KillAllScripts = false,
-			BoostFPS = settings.WhiteScreenSafeMode,
-			Decompile = settings.DecompileScripts,
-			DecompileTimeout = 8, -- ограничиваем ожидание одного проблемного скрипта
-			BytecodeTimeout = 3,   -- было 1
-			IsolateLocalPlayer = true,
-			IgnoreDefaultPlayerScripts = true, -- PlayerModule/BubbleChat и т.п. тяжёлые и не нужны
-		})
-	end)
-
-	if safeOverlay then
-		safeOverlay:Destroy()
-	end
-	if not ok then
-		warn("SaveInstance error: " .. tostring(err))
-	end
+	synsaveinstance({
+	mode = "custom",
+	ExtraInstances = list,
+	IsModel = false,
+	KillAllScripts = false,
+    SafeMode = false,-- явно, на случай если кто-то поменяет SafeMode
+	BoostFPS = true,            -- отключает 3D-рендер на время сохранения (безвредно)
+	Decompile = true,
+	DecompileTimeout = 2,       -- было 10; 2 сек достаточно для большинства скриптов
+	BytecodeTimeout = 1,
+	-- оставь только если LocalPlayer реально в списке selected:
+	IsolateLocalPlayer = true,
+})
 end)
