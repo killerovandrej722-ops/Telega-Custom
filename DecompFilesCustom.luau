@@ -2,15 +2,7 @@ local Params = {
 	RepoURL = "https://raw.githubusercontent.com/killerovandrej722-ops/Telega-Custom/refs/heads/main/",
 	SSI = "decompworkspace",
 }
--- Если рядом в workspace-папке экзекутора лежит decompworkspace.luau, берём его (исправленная версия),
--- иначе грузим с GitHub. Версию v= поднимай при каждой правке файла в репозитории.
-local ssiSource
-if isfile and readfile and isfile(Params.SSI .. ".luau") then
-	ssiSource = readfile(Params.SSI .. ".luau")
-else
-	ssiSource = game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=112", true)
-end
-local synsaveinstance = loadstring(ssiSource, Params.SSI)()
+local synsaveinstance = loadstring(game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true), Params.SSI)()
 
 local selected = {}
 
