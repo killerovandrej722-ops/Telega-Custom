@@ -180,9 +180,9 @@ local function createSetting(label, key, order)
 	refresh()
 end
 
-createSetting("Декомпилировать скрипты", "DecompileScripts", 1)
-createSetting("Добавлять персонажей игроков", "IncludePlayerCharacters", 2)
-createSetting("Безопасный режим (белый экран)", "WhiteScreenSafeMode", 3)
+createSetting("Decomp scripts", "DecompileScripts", 1)
+createSetting("Added Models of player", "IncludePlayerCharacters", 2)
+createSetting("Safe mode (White screen)", "WhiteScreenSafeMode", 3)
 
 -- ============ LIST ============
 local scroll = Instance.new("ScrollingFrame")
