@@ -3741,7 +3741,7 @@ end
 		CompressionMode = "zstd",
 		CompressionLevel = 9,
 		Decompile = true,
-		DecompileTimeout = 8,
+		DecompileTimeout = 10,
 		DecompileJobless = false,
 		RecoverScriptsFromAssets = true,
 		-- decomptype = "",
@@ -4548,24 +4548,6 @@ end
 		local worker
 		local pendingJob
 
-		-- FIX: задания, по которым уже сработал таймаут, но сам decompile() в экзекуторе ещё
-		-- работает ("зомби"). Раньше новые вызовы запускались поверх них, очередь декомпилятора
-		-- забивалась и таймаутили вообще все скрипты. Теперь перед новым вызовом ждём зомби.
-		local ZOMBIE_GIVE_UP = 8 -- ограничиваем дополнительное ожидание зависшей декомпиляции
-		local zombieJobs = {}
-
-		local function liveZombies()
-			local n, now = 0, os.clock()
-			for job, since in zombieJobs do
-				if now - since > ZOMBIE_GIVE_UP then
-					zombieJobs[job] = nil
-				else
-					n += 1
-				end
-			end
-			return n
-		end
-
 		local function spawnWorker()
 			return task.spawn(function()
 				while true do
@@ -4579,7 +4561,6 @@ end
 					local ok, result = pcall(f, unpack(job.args))
 
 					if job.isCancelled then
-						zombieJobs[job] = nil -- зомби доработал
 						return -- this worker is retired
 					end
 
@@ -4596,11 +4577,6 @@ end
 		end
 
 		return function(...)
-			-- ждём, пока доработают прошлые зависшие вызовы (максимум ZOMBIE_GIVE_UP сек)
-			while liveZombies() > 0 do
-				task.wait(0.1)
-			end
-
 			local thread = coroutine.running()
 			local job = {
 				thread = thread,
@@ -4609,7 +4585,6 @@ end
 
 			job.timeoutThread = task.delay(timeout, function()
 				job.isCancelled = true
-				zombieJobs[job] = os.clock()
 				worker = nil -- retire this worker; a fresh one spawns for the next call
 				coroutine.resume(thread, nil, timeout_return)
 			end)
@@ -4636,15 +4611,6 @@ end
 	if ScriptCache and not ldeccache then
 		ldeccache = {}
 		USSI.ScriptCache = ldeccache
-	end
-
-	-- FIX: выкидываем из кэша прошлых запусков неудачные результаты (таймауты и ошибки)
-	if ldeccache then
-		for key, value in ldeccache do
-			if type(value) == "string" and string.sub(value, 1, 24) == "--[[ Failed to decompile" then
-				ldeccache[key] = nil
-			end
-		end
 	end
 
 	local getbytecode
@@ -4719,9 +4685,7 @@ end
 				output = "--[[ Failed to decompile. Reason:\n" .. (result or "") .. "\n]]"
 			end
 
-			-- FIX: кэшируем только УСПЕШНЫЙ результат. Раньше "Decompiler timed out" попадал в кэш
-			-- (он живёт в getgenv между запусками) и скрипт больше никогда не декомпилировался.
-			if ScriptCache and bytecode and ok then
+			if ScriptCache and bytecode then
 				ldeccache[bytecode] = output
 				if __DEBUG_MODE then
 					__DEBUG_MODE("Cached", script:GetFullName())
@@ -6228,56 +6192,42 @@ return value
 		elseif Callback then
 			Callback(table.concat(chunks), chunks)
 		elseif OPTIONS.AlternativeWritefile and appendfile then
-			-- Пишем небольшими порциями. Если appendfile падает во время записи,
-			-- повторяем сохранение целиком через writefile, чтобы не оставить
-			-- отсутствующий или частично записанный файл.
+			-- Batch chunks into ~4MB appends: sizes come from #chunk, so nothing
+			-- is joined until a batch actually flushes. A whole-file concat would
+			-- overflow on large places.
 			local SEGMENT_SIZE = 4145728
-			local batch, batchSize = {}, 0
-			local appendFailed = false
+			local batch, batchSize, written = {}, 0, 0
 
 			local function flush()
-				if batchSize == 0 or appendFailed then
+				if batchSize == 0 then
 					return
 				end
-				local payload = table.concat(batch)
-				local okAppend, appendErr = pcall(appendfile, placename, payload)
-				if not okAppend then
-					appendFailed = true
-					warn("[SAVEINSTANCE] appendfile failed; retrying with writefile:", appendErr)
-				else
-					table.clear(batch)
-					batchSize = 0
-					task.wait()
-				end
+				written += batchSize
+				run_with_loading(
+					"Writing to disk: " .. math.round(written / totalsize * 100) .. "%",
+					nil,
+					false,
+					appendfile,
+					placename,
+					table.concat(batch)
+				)
+				table.clear(batch)
+				batchSize = 0
+				task.wait()
 			end
 
-			local okInit, initErr = pcall(writefile, placename, "")
-			if not okInit then
-				appendFailed = true
-				warn("[SAVEINSTANCE] Could not initialize output file:", initErr)
-			end
+			writefile(placename, "")
 
 			for _, chunk in chunks do
-				if appendFailed then
-					break
-				end
 				if #chunk >= SEGMENT_SIZE then
 					flush()
-					if appendFailed then
-						break
-					end
 					local offset = 1
 					while offset <= #chunk do
-						local part = string.sub(chunk, offset, offset + SEGMENT_SIZE - 1)
-						local okAppend, appendErr = pcall(appendfile, placename, part)
-						if not okAppend then
-							appendFailed = true
-						warn("[SAVEINSTANCE] appendfile failed; retrying with writefile:", appendErr)
-							break
-						end
+						appendfile(placename, string.sub(chunk, offset, offset + SEGMENT_SIZE - 1))
 						offset += SEGMENT_SIZE
 						task.wait()
 					end
+					written += #chunk
 				else
 					batch[#batch + 1] = chunk
 					batchSize += #chunk
@@ -6287,15 +6237,7 @@ return value
 				end
 			end
 
-			if not appendFailed then
-				flush()
-			end
-			if appendFailed then
-				local okWrite, writeErr = pcall(writefile, placename, table.concat(chunks))
-				if not okWrite then
-					error("appendfile and writefile both failed: " .. tostring(writeErr))
-				end
-			end
+			flush()
 		elseif writefile then
 			run_with_loading(
 				"Writing " .. get_size_format() .. " to File",
