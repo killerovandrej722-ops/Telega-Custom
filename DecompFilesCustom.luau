@@ -478,6 +478,12 @@ startBtn.MouseButton1Click:Connect(function()
 		white.Parent = safeOverlay
 	end
 
+pcall(function()
+    if not isfolder("KILLER DECOMPS") then
+        makefolder("KILLER DECOMPS")
+    end
+end)
+
 	local ok, err = pcall(function()
 		synsaveinstance({
 	mode = "custom",
@@ -489,6 +495,7 @@ startBtn.MouseButton1Click:Connect(function()
 	BoostFPS = settings.WhiteScreenSafeMode,
 	Decompile = settings.DecompileScripts,
 	DecompileTimeout = 2,
+    FilePath = "KILLER DECOMPS/Decompiled_Selected",
 	BytecodeTimeout = 1,
 	IsolateLocalPlayer = true,
 })
