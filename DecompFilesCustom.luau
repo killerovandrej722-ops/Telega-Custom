@@ -25,8 +25,8 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = (gethui and gethui()) or CoreGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 460, 0, 560)
-frame.Position = UDim2.new(0.5, -230, 0.5, -280)
+frame.Size = UDim2.new(0, 460, 0, 640)
+frame.Position = UDim2.new(0.5, -230, 0.5, -320)
 frame.BackgroundColor3 = COL_BG
 frame.BorderSizePixel = 0
 frame.Parent = gui
@@ -124,10 +124,70 @@ Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 4)
 
 Instance.new("UIPadding", searchBox).PaddingLeft = UDim.new(0, 10)
 
+-- ============ SETTINGS ============
+local createRow -- объявляется заранее для обработчика настройки персонажей
+local addedCharacters = {}
+local settings = {
+	DecompileScripts = true,
+	IncludePlayerCharacters = false,
+	WhiteScreenSafeMode = true, -- включён по умолчанию
+}
+
+local settingsFrame = Instance.new("Frame")
+settingsFrame.Size = UDim2.new(1, -24, 0, 72)
+settingsFrame.Position = UDim2.new(0, 12, 0, 84)
+settingsFrame.BackgroundColor3 = COL_PANEL
+settingsFrame.BorderSizePixel = 0
+settingsFrame.Parent = frame
+Instance.new("UICorner", settingsFrame).CornerRadius = UDim.new(0, 4)
+
+local settingsLayout = Instance.new("UIListLayout")
+settingsLayout.Padding = UDim.new(0, 2)
+settingsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+settingsLayout.Parent = settingsFrame
+
+local function createSetting(label, key, order)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.new(1, -12, 0, 22)
+	button.Position = UDim2.new(0, 6, 0, 0)
+	button.BackgroundTransparency = 1
+	button.AutoButtonColor = false
+	button.Font = Enum.Font.Code
+	button.TextSize = 12
+	button.TextXAlignment = Enum.TextXAlignment.Left
+	button.LayoutOrder = order
+	button.Parent = settingsFrame
+
+	local function refresh()
+		button.TextColor3 = settings[key] and COL_TEXT or COL_DIM
+		button.Text = (settings[key] and "[x] " or "[ ] ") .. label
+	end
+
+	button.MouseButton1Click:Connect(function()
+		settings[key] = not settings[key]
+		refresh()
+
+		if key == "IncludePlayerCharacters" and settings[key] and createRow then
+			for _, player in Players:GetPlayers() do
+				local character = player.Character
+				if character and not addedCharacters[character] then
+					addedCharacters[character] = true
+					createRow(character, 0, scroll, nil)
+				end
+			end
+		end
+	end)
+	refresh()
+end
+
+createSetting("Декомпилировать скрипты", "DecompileScripts", 1)
+createSetting("Добавлять персонажей игроков", "IncludePlayerCharacters", 2)
+createSetting("Безопасный режим (белый экран)", "WhiteScreenSafeMode", 3)
+
 -- ============ LIST ============
 local scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(1, -24, 1, -140)
-scroll.Position = UDim2.new(0, 12, 0, 88)
+scroll.Size = UDim2.new(1, -24, 1, -220)
+scroll.Position = UDim2.new(0, 12, 0, 168)
 scroll.BackgroundTransparency = 1
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 4
@@ -177,7 +237,7 @@ local function nextOrder()
 	return rowCount
 end
 
-local function createRow(instance, depth, parentFrame, parentRow)
+createRow = function(instance, depth, parentFrame, parentRow)
 	local container = Instance.new("Frame")
 	container.Size = UDim2.new(1, 0, 0, 26)
 	container.AutomaticSize = Enum.AutomaticSize.Y
@@ -344,6 +404,7 @@ if pg then
 	table.insert(roots, pg)
 end
 
+
 task.spawn(function()
 	for _, root in roots do
 		createRow(root, 0, scroll, nil)   -- только корень, дети — по клику
@@ -400,17 +461,41 @@ startBtn.MouseButton1Click:Connect(function()
 		return warn("Nothing selected!")
 	end
 	gui:Destroy()
-	synsaveinstance({
-	mode = "custom",
-	ExtraInstances = list,
-	IsModel = false,
-	KillAllScripts = false,
-    SafeMode = false,-- явно, на случай если кто-то поменяет SafeMode
-	BoostFPS = true,            -- отключает 3D-рендер на время сохранения (безвредно)
-	Decompile = true,
-	DecompileTimeout = 2,       -- было 10; 2 сек достаточно для большинства скриптов
-	BytecodeTimeout = 1,
-	-- оставь только если LocalPlayer реально в списке selected:
-	IsolateLocalPlayer = true,
-})
+
+	local safeOverlay
+	if settings.WhiteScreenSafeMode then
+		safeOverlay = Instance.new("ScreenGui")
+		safeOverlay.Name = "DecompileSafeOverlay"
+		safeOverlay.IgnoreGuiInset = true
+		safeOverlay.DisplayOrder = 1000000
+		safeOverlay.ResetOnSpawn = false
+		safeOverlay.Parent = (gethui and gethui()) or CoreGui
+
+		local white = Instance.new("Frame")
+		white.Size = UDim2.fromScale(1, 1)
+		white.BackgroundColor3 = Color3.new(1, 1, 1)
+		white.BorderSizePixel = 0
+		white.Parent = safeOverlay
+	end
+
+	local ok, err = pcall(function()
+		synsaveinstance({
+			mode = "custom",
+			ExtraInstances = list,
+			IsModel = false,
+			KillAllScripts = false,
+			BoostFPS = true,
+			Decompile = settings.DecompileScripts,
+			DecompileTimeout = 2,
+			BytecodeTimeout = 1,
+			IsolateLocalPlayer = true,
+		})
+	end)
+
+	if safeOverlay then
+		safeOverlay:Destroy()
+	end
+	if not ok then
+		warn("SaveInstance error: " .. tostring(err))
+	end
 end)
