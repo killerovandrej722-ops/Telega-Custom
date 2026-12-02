@@ -482,7 +482,9 @@ startBtn.MouseButton1Click:Connect(function()
 		synsaveinstance({
 	mode = "custom",
 	ExtraInstances = list,
-	IsModel = false,
+	IsModel = true,
+    FilePath = "Decompiled_Selected",
+    AvoidFileOverwrite = true,
 	KillAllScripts = false,
 	BoostFPS = settings.WhiteScreenSafeMode,
 	Decompile = settings.DecompileScripts,
