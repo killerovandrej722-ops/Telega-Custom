@@ -487,15 +487,32 @@ startBtn.MouseButton1Click:Connect(function()
 		genv.USSI.SavedFiles = {}
 	end
 
+	-- Сохраняем результат в отдельную папку, если executor поддерживает makefolder.
+	-- Если makefolder отсутствует/папка недоступна, используем корень файлового хранилища.
+	local outputFolder = "Decompiled"
+	local outputPath = outputFolder .. "/place_" .. tostring(game.PlaceId) .. ".rbxl"
+	local folderReady = false
+	if makefolder then
+		folderReady = pcall(makefolder, outputFolder)
+	end
+	if not folderReady and isfolder then
+		local okFolder, exists = pcall(isfolder, outputFolder)
+		folderReady = okFolder and exists
+	end
+	if not folderReady then
+		outputPath = "place_" .. tostring(game.PlaceId) .. ".rbxl"
+	end
+
 	local ok, err = pcall(function()
 		synsaveinstance({
 			mode = "custom",
+			FilePath = outputPath,
 			ExtraInstances = list,
 			IsModel = false,
 			KillAllScripts = false,
 			BoostFPS = settings.WhiteScreenSafeMode,
 			Decompile = settings.DecompileScripts,
-			DecompileTimeout = 15, -- было 2: из-за этого скрипты массово получали "Decompiler timed out"
+			DecompileTimeout = 8, -- ограничиваем ожидание одного проблемного скрипта
 			BytecodeTimeout = 3,   -- было 1
 			IsolateLocalPlayer = true,
 			IgnoreDefaultPlayerScripts = true, -- PlayerModule/BubbleChat и т.п. тяжёлые и не нужны
@@ -509,4 +526,3 @@ startBtn.MouseButton1Click:Connect(function()
 		warn("SaveInstance error: " .. tostring(err))
 	end
 end)
-
