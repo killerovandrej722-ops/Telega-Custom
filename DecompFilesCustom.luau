@@ -480,16 +480,16 @@ startBtn.MouseButton1Click:Connect(function()
 
 	local ok, err = pcall(function()
 		synsaveinstance({
-			mode = "custom",
-			ExtraInstances = list,
-			IsModel = false,
-			KillAllScripts = false,
-			BoostFPS = true,
-			Decompile = settings.DecompileScripts,
-			DecompileTimeout = 2,
-			BytecodeTimeout = 1,
-			IsolateLocalPlayer = true,
-		})
+	mode = "custom",
+	ExtraInstances = list,
+	IsModel = false,
+	KillAllScripts = false,
+	BoostFPS = settings.WhiteScreenSafeMode,
+	Decompile = settings.DecompileScripts,
+	DecompileTimeout = 2,
+	BytecodeTimeout = 1,
+	IsolateLocalPlayer = true,
+})
 	end)
 
 	if safeOverlay then
