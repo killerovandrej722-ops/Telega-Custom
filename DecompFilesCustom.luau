@@ -2,7 +2,15 @@ local Params = {
 	RepoURL = "https://raw.githubusercontent.com/killerovandrej722-ops/Telega-Custom/refs/heads/main/",
 	SSI = "decompworkspace",
 }
-local synsaveinstance = loadstring(game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true), Params.SSI)()
+-- Если рядом в workspace-папке экзекутора лежит decompworkspace.luau, берём его (исправленная версия),
+-- иначе грузим с GitHub. Версию v= поднимай при каждой правке файла в репозитории.
+local ssiSource
+if isfile and readfile and isfile(Params.SSI .. ".luau") then
+	ssiSource = readfile(Params.SSI .. ".luau")
+else
+	ssiSource = game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=112", true)
+end
+local synsaveinstance = loadstring(ssiSource, Params.SSI)()
 
 local selected = {}
 
@@ -126,6 +134,7 @@ Instance.new("UIPadding", searchBox).PaddingLeft = UDim.new(0, 10)
 
 -- ============ SETTINGS ============
 local createRow -- объявляется заранее для обработчика настройки персонажей
+local scroll -- FIX: раньше объявлялся ниже, и в обработчике настройки был nil
 local addedCharacters = {}
 local settings = {
 	DecompileScripts = true,
@@ -185,7 +194,7 @@ createSetting("Added Models of player", "IncludePlayerCharacters", 2)
 createSetting("Safe mode (White screen)", "WhiteScreenSafeMode", 3)
 
 -- ============ LIST ============
-local scroll = Instance.new("ScrollingFrame")
+scroll = Instance.new("ScrollingFrame")
 scroll.Size = UDim2.new(1, -24, 1, -220)
 scroll.Position = UDim2.new(0, 12, 0, 168)
 scroll.BackgroundTransparency = 1
@@ -478,27 +487,27 @@ startBtn.MouseButton1Click:Connect(function()
 		white.Parent = safeOverlay
 	end
 
-pcall(function()
-    if not isfolder("KILLER DECOMPS") then
-        makefolder("KILLER DECOMPS")
-    end
-end)
+	-- FIX: сбрасываем залипшее состояние прошлого (упавшего/прерванного) запуска,
+	-- иначе synsaveinstance молча делает return и ничего не сохраняет
+	local genv = getgenv and getgenv()
+	if genv and genv.USSI then
+		genv.USSI.Running = nil
+		genv.USSI.SavedFiles = {}
+	end
 
 	local ok, err = pcall(function()
 		synsaveinstance({
-	mode = "custom",
-	ExtraInstances = list,
-	IsModel = true,
-    FilePath = "Decompiled_Selected",
-    AvoidFileOverwrite = true,
-	KillAllScripts = false,
-	BoostFPS = settings.WhiteScreenSafeMode,
-	Decompile = settings.DecompileScripts,
-	DecompileTimeout = 2,
-    FilePath = "KILLER DECOMPS/Decompiled_Selected",
-	BytecodeTimeout = 1,
-	IsolateLocalPlayer = true,
-})
+			mode = "custom",
+			ExtraInstances = list,
+			IsModel = false,
+			KillAllScripts = false,
+			BoostFPS = settings.WhiteScreenSafeMode,
+			Decompile = settings.DecompileScripts,
+			DecompileTimeout = 15, -- было 2: из-за этого скрипты массово получали "Decompiler timed out"
+			BytecodeTimeout = 3,   -- было 1
+			IsolateLocalPlayer = true,
+			IgnoreDefaultPlayerScripts = true, -- PlayerModule/BubbleChat и т.п. тяжёлые и не нужны
+		})
 	end)
 
 	if safeOverlay then
@@ -508,3 +517,4 @@ end)
 		warn("SaveInstance error: " .. tostring(err))
 	end
 end)
+
