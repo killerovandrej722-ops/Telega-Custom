@@ -4548,6 +4548,24 @@ end
 		local worker
 		local pendingJob
 
+		-- FIX: задания, по которым уже сработал таймаут, но сам decompile() в экзекуторе ещё
+		-- работает ("зомби"). Раньше новые вызовы запускались поверх них, очередь декомпилятора
+		-- забивалась и таймаутили вообще все скрипты. Теперь перед новым вызовом ждём зомби.
+		local ZOMBIE_GIVE_UP = 20 -- через сколько секунд считаем зомби "мёртвым" и не ждём его
+		local zombieJobs = {}
+
+		local function liveZombies()
+			local n, now = 0, os.clock()
+			for job, since in zombieJobs do
+				if now - since > ZOMBIE_GIVE_UP then
+					zombieJobs[job] = nil
+				else
+					n += 1
+				end
+			end
+			return n
+		end
+
 		local function spawnWorker()
 			return task.spawn(function()
 				while true do
@@ -4561,6 +4579,7 @@ end
 					local ok, result = pcall(f, unpack(job.args))
 
 					if job.isCancelled then
+						zombieJobs[job] = nil -- зомби доработал
 						return -- this worker is retired
 					end
 
@@ -4577,6 +4596,11 @@ end
 		end
 
 		return function(...)
+			-- ждём, пока доработают прошлые зависшие вызовы (максимум ZOMBIE_GIVE_UP сек)
+			while liveZombies() > 0 do
+				task.wait(0.1)
+			end
+
 			local thread = coroutine.running()
 			local job = {
 				thread = thread,
@@ -4585,6 +4609,7 @@ end
 
 			job.timeoutThread = task.delay(timeout, function()
 				job.isCancelled = true
+				zombieJobs[job] = os.clock()
 				worker = nil -- retire this worker; a fresh one spawns for the next call
 				coroutine.resume(thread, nil, timeout_return)
 			end)
@@ -4611,6 +4636,15 @@ end
 	if ScriptCache and not ldeccache then
 		ldeccache = {}
 		USSI.ScriptCache = ldeccache
+	end
+
+	-- FIX: выкидываем из кэша прошлых запусков неудачные результаты (таймауты и ошибки)
+	if ldeccache then
+		for key, value in ldeccache do
+			if type(value) == "string" and string.sub(value, 1, 24) == "--[[ Failed to decompile" then
+				ldeccache[key] = nil
+			end
+		end
 	end
 
 	local getbytecode
@@ -4685,7 +4719,9 @@ end
 				output = "--[[ Failed to decompile. Reason:\n" .. (result or "") .. "\n]]"
 			end
 
-			if ScriptCache and bytecode then
+			-- FIX: кэшируем только УСПЕШНЫЙ результат. Раньше "Decompiler timed out" попадал в кэш
+			-- (он живёт в getgenv между запусками) и скрипт больше никогда не декомпилировался.
+			if ScriptCache and bytecode and ok then
 				ldeccache[bytecode] = output
 				if __DEBUG_MODE then
 					__DEBUG_MODE("Cached", script:GetFullName())
@@ -7107,3 +7143,4 @@ end
 end
 
 return synsaveinstance
+
