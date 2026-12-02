@@ -3741,7 +3741,7 @@ end
 		CompressionMode = "zstd",
 		CompressionLevel = 9,
 		Decompile = true,
-		DecompileTimeout = 10,
+		DecompileTimeout = 8,
 		DecompileJobless = false,
 		RecoverScriptsFromAssets = true,
 		-- decomptype = "",
@@ -4551,7 +4551,7 @@ end
 		-- FIX: задания, по которым уже сработал таймаут, но сам decompile() в экзекуторе ещё
 		-- работает ("зомби"). Раньше новые вызовы запускались поверх них, очередь декомпилятора
 		-- забивалась и таймаутили вообще все скрипты. Теперь перед новым вызовом ждём зомби.
-		local ZOMBIE_GIVE_UP = 20 -- через сколько секунд считаем зомби "мёртвым" и не ждём его
+		local ZOMBIE_GIVE_UP = 8 -- ограничиваем дополнительное ожидание зависшей декомпиляции
 		local zombieJobs = {}
 
 		local function liveZombies()
@@ -6228,42 +6228,56 @@ return value
 		elseif Callback then
 			Callback(table.concat(chunks), chunks)
 		elseif OPTIONS.AlternativeWritefile and appendfile then
-			-- Batch chunks into ~4MB appends: sizes come from #chunk, so nothing
-			-- is joined until a batch actually flushes. A whole-file concat would
-			-- overflow on large places.
+			-- Пишем небольшими порциями. Если appendfile падает во время записи,
+			-- повторяем сохранение целиком через writefile, чтобы не оставить
+			-- отсутствующий или частично записанный файл.
 			local SEGMENT_SIZE = 4145728
-			local batch, batchSize, written = {}, 0, 0
+			local batch, batchSize = {}, 0
+			local appendFailed = false
 
 			local function flush()
-				if batchSize == 0 then
+				if batchSize == 0 or appendFailed then
 					return
 				end
-				written += batchSize
-				run_with_loading(
-					"Writing to disk: " .. math.round(written / totalsize * 100) .. "%",
-					nil,
-					false,
-					appendfile,
-					placename,
-					table.concat(batch)
-				)
-				table.clear(batch)
-				batchSize = 0
-				task.wait()
+				local payload = table.concat(batch)
+				local okAppend, appendErr = pcall(appendfile, placename, payload)
+				if not okAppend then
+					appendFailed = true
+					warn("[SAVEINSTANCE] appendfile failed; retrying with writefile:", appendErr)
+				else
+					table.clear(batch)
+					batchSize = 0
+					task.wait()
+				end
 			end
 
-			writefile(placename, "")
+			local okInit, initErr = pcall(writefile, placename, "")
+			if not okInit then
+				appendFailed = true
+				warn("[SAVEINSTANCE] Could not initialize output file:", initErr)
+			end
 
 			for _, chunk in chunks do
+				if appendFailed then
+					break
+				end
 				if #chunk >= SEGMENT_SIZE then
 					flush()
+					if appendFailed then
+						break
+					end
 					local offset = 1
 					while offset <= #chunk do
-						appendfile(placename, string.sub(chunk, offset, offset + SEGMENT_SIZE - 1))
+						local part = string.sub(chunk, offset, offset + SEGMENT_SIZE - 1)
+						local okAppend, appendErr = pcall(appendfile, placename, part)
+						if not okAppend then
+							appendFailed = true
+						warn("[SAVEINSTANCE] appendfile failed; retrying with writefile:", appendErr)
+							break
+						end
 						offset += SEGMENT_SIZE
 						task.wait()
 					end
-					written += #chunk
 				else
 					batch[#batch + 1] = chunk
 					batchSize += #chunk
@@ -6273,7 +6287,15 @@ return value
 				end
 			end
 
-			flush()
+			if not appendFailed then
+				flush()
+			end
+			if appendFailed then
+				local okWrite, writeErr = pcall(writefile, placename, table.concat(chunks))
+				if not okWrite then
+					error("appendfile and writefile both failed: " .. tostring(writeErr))
+				end
+			end
 		elseif writefile then
 			run_with_loading(
 				"Writing " .. get_size_format() .. " to File",
@@ -7143,4 +7165,3 @@ end
 end
 
 return synsaveinstance
-
