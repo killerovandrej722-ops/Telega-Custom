@@ -2,7 +2,31 @@ local Params = {
 	RepoURL = "https://raw.githubusercontent.com/killerovandrej722-ops/Telega-Custom/refs/heads/main/",
 	SSI = "decompworkspace",
 }
-local synsaveinstance = loadstring(game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true), Params.SSI)()
+-- Загружаем основной модуль поэтапно: ошибки HTTP/компиляции/инициализации
+-- показываются в консоли executor вместо необработанного падения скрипта.
+local loadOk, synsaveinstance = pcall(function()
+    if type(loadstring) ~= "function" then
+        error("Этот executor не предоставляет loadstring")
+    end
+    local source = game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true)
+    if type(source) ~= "string" or source == "" then
+        error("Сервер вернул пустой исходный код")
+    end
+    local chunk, compileError = loadstring(source, Params.SSI)
+    if type(chunk) ~= "function" then
+        error("Ошибка компиляции " .. Params.SSI .. ": " .. tostring(compileError))
+    end
+    return chunk()
+end)
+
+if not loadOk then
+    warn("[Decompile] Не удалось загрузить decompworkspace: " .. tostring(synsaveinstance))
+    return
+end
+if type(synsaveinstance) ~= "function" then
+    warn("[Decompile] decompworkspace загружен, но не вернул функцию")
+    return
+end
 
 local selected = {}
 
