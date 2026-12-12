@@ -1,139 +1,143 @@
 --!native
 --!optimize 2
 
--- Находит функции экзекутора по "предикатам": Lua-коду в виде строки,
--- который получает (имя_функции, имя_родительской_таблицы) через `...`
--- и возвращает truthy, если функция подходит.
---
--- finder(predicates, deep, maxDepth)
---   predicates : { [имя] = "lua-код предиката" }
---   deep       : искать ещё и во вложенных таблицах (crypt.base64encode и т.п.)
---   maxDepth   : максимальная глубина обхода (по умолчанию 10)
+local bcreate = buffer.create
+local bcopy = buffer.copy
+local breadstring = buffer.readstring
+local bwritestring = buffer.writestring
+local bwriteu8 = buffer.writeu8
+local bwriteu16 = buffer.writeu16
+local bwriteu32 = buffer.writeu32
+local bwritei8 = buffer.writei8
+local bwritei16 = buffer.writei16
+local bwritei32 = buffer.writei32
+local bwritef32 = buffer.writef32
+local bwritef64 = buffer.writef64
 
-local global_container = {}
+local StreamBuffer = {}
+StreamBuffer.__index = StreamBuffer
 
-local function collectRoots()
-	local roots, seen = {}, {}
-
-	local function add(t)
-		if type(t) == "table" and not seen[t] then
-			seen[t] = true
-			roots[#roots + 1] = t
-		end
-	end
-
-	pcall(function()
-		add(getgenv())
-	end)
-	pcall(function()
-		add(getrenv())
-	end)
-	pcall(function()
-		add(getfenv())
-	end)
-	pcall(function()
-		add(_G)
-	end)
-	pcall(function()
-		add(shared)
-	end)
-
-	return roots
+-- Создаёт растущий буфер. buf — текущий buffer, len — сколько байт уже занято.
+function StreamBuffer.new(capacity)
+	capacity = math.max(capacity or 64, 16)
+	return setmetatable({
+		buf = bcreate(capacity), -- свежий buffer всегда заполнен нулями
+		len = 0,
+		cap = capacity,
+	}, StreamBuffer)
 end
 
-local function compile(source)
-	local fn = loadstring(source)
-	return type(fn) == "function" and fn or nil
+-- Гарантирует место под ещё n байт после len.
+-- ВАЖНО: может заменить self.buf, поэтому после reserve/allocRegion
+-- нужно перечитывать sbuf.buf.
+function StreamBuffer:reserve(n)
+	local need = self.len + n
+	local cap = self.cap
+	if need <= cap then
+		return
+	end
+
+	repeat
+		cap *= 2
+	until cap >= need
+
+	local newBuf = bcreate(cap)
+	if self.len > 0 then
+		bcopy(newBuf, 0, self.buf, 0, self.len)
+	end
+	self.buf = newBuf
+	self.cap = cap
 end
 
-local function finder(predicates, deep, maxDepth)
-	maxDepth = maxDepth or 10
-
-	local compiled = {}
-	local pending = 0
-
-	for name, source in predicates do
-		if global_container[name] == nil then
-			local fn = compile(source)
-			if fn then
-				compiled[name] = fn
-				pending += 1
-			end
-		end
-	end
-
-	if pending == 0 then
-		return global_container
-	end
-
-	local roots = collectRoots()
-
-	-- 1) Точное совпадение имени среди глобалов (самый надёжный вариант)
-	for name in compiled do
-		for _, env in roots do
-			local ok, value = pcall(rawget, env, name)
-			if ok and type(value) == "function" then
-				global_container[name] = value
-				compiled[name] = nil
-				pending -= 1
-				break
-			end
-		end
-	end
-
-	if pending == 0 then
-		return global_container
-	end
-
-	-- 2) Нечёткий поиск по предикатам, обход в ширину
-	-- (верхний уровень приоритетнее вложенных таблиц)
-	local visited = {}
-	local queue = {}
-	local head, tail = 1, 0
-
-	for _, env in roots do
-		visited[env] = true
-		tail += 1
-		queue[tail] = { env, "", 1 }
-	end
-
-	while head <= tail and pending > 0 do
-		local node = queue[head]
-		head += 1
-
-		local container, parentName, depth = node[1], node[2], node[3]
-
-		pcall(function()
-			for key, value in next, container do
-				if type(key) ~= "string" then
-					continue
-				end
-
-				local valueType = type(value)
-
-				if valueType == "function" then
-					for name, predicate in compiled do
-						local ok, matched = pcall(predicate, key, parentName)
-						if ok and matched then
-							global_container[name] = value
-							compiled[name] = nil
-							pending -= 1
-							if pending == 0 then
-								return
-							end
-						end
-					end
-				elseif deep and valueType == "table" and depth < maxDepth and not visited[value] then
-					visited[value] = true
-					tail += 1
-					queue[tail] = { value, key, depth + 1 }
-				end
-			end
-		end)
-	end
-
-	return global_container
+-- Резервирует n нулевых байт и возвращает смещение начала региона (с нуля).
+function StreamBuffer:allocRegion(n)
+	self:reserve(n)
+	local offset = self.len
+	self.len = offset + n
+	return offset
 end
 
-return finder, global_container
+function StreamBuffer:writeu8(v)
+	self:reserve(1)
+	bwriteu8(self.buf, self.len, v)
+	self.len += 1
+end
 
+function StreamBuffer:writei8(v)
+	self:reserve(1)
+	bwritei8(self.buf, self.len, v)
+	self.len += 1
+end
+
+function StreamBuffer:writeu16(v)
+	self:reserve(2)
+	bwriteu16(self.buf, self.len, v)
+	self.len += 2
+end
+
+function StreamBuffer:writei16(v)
+	self:reserve(2)
+	bwritei16(self.buf, self.len, v)
+	self.len += 2
+end
+
+function StreamBuffer:writeu32(v)
+	self:reserve(4)
+	bwriteu32(self.buf, self.len, v)
+	self.len += 4
+end
+
+function StreamBuffer:writei32(v)
+	self:reserve(4)
+	bwritei32(self.buf, self.len, v)
+	self.len += 4
+end
+
+function StreamBuffer:writef32(v)
+	self:reserve(4)
+	bwritef32(self.buf, self.len, v)
+	self.len += 4
+end
+
+function StreamBuffer:writef64(v)
+	self:reserve(8)
+	bwritef64(self.buf, self.len, v)
+	self.len += 8
+end
+
+-- Сырая строка без префикса длины.
+function StreamBuffer:writestring(s)
+	local n = #s
+	if n == 0 then
+		return
+	end
+	self:reserve(n)
+	bwritestring(self.buf, self.len, s)
+	self.len += n
+end
+
+-- Строка с префиксом длины u32 (формат .rbxl).
+function StreamBuffer:writeLenString(s)
+	local n = #s
+	self:reserve(4 + n)
+	local buf, o = self.buf, self.len
+	bwriteu32(buf, o, n)
+	if n > 0 then
+		bwritestring(buf, o + 4, s)
+	end
+	self.len = o + 4 + n
+end
+
+-- Возвращает занятую часть буфера как строку.
+function StreamBuffer:tostring()
+	return breadstring(self.buf, 0, self.len)
+end
+
+-- Возвращает копию занятой части как новый buffer.
+function StreamBuffer:tobuffer()
+	local out = bcreate(self.len)
+	bcopy(out, 0, self.buf, 0, self.len)
+	return out
+end
+
+return StreamBuffer
