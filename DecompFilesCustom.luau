@@ -2,7 +2,16 @@ local Params = {
 	RepoURL = "https://raw.githubusercontent.com/killerovandrej722-ops/Telega-Custom/refs/heads/main/",
 	SSI = "decompworkspace",
 }
-local synsaveinstance = loadstring(game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true), Params.SSI)()
+-- Если рядом (в папке workspace экзекутора) лежит исправленный decompworkspace.luau - берём его,
+-- иначе грузим с GitHub как раньше.
+local LocalFile = Params.SSI .. ".luau"
+local ssiSource
+if isfile and readfile and isfile(LocalFile) then
+	ssiSource = readfile(LocalFile)
+else
+	ssiSource = game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true)
+end
+local synsaveinstance = loadstring(ssiSource, Params.SSI)()
 
 local selected = {}
 
@@ -400,17 +409,20 @@ startBtn.MouseButton1Click:Connect(function()
 		return warn("Nothing selected!")
 	end
 	gui:Destroy()
+	pcall(collectgarbage, "collect")
 	synsaveinstance({
 	mode = "custom",
 	ExtraInstances = list,
 	IsModel = false,
 	KillAllScripts = false,
-    SafeMode = false,-- явно, на случай если кто-то поменяет SafeMode
-	BoostFPS = true,            -- отключает 3D-рендер на время сохранения (безвредно)
+	SafeMode = false,
+	BoostFPS = true,             -- отключает 3D-рендер на время сохранения
 	Decompile = true,
-	DecompileTimeout = 2,       -- было 10; 2 сек достаточно для большинства скриптов
-	BytecodeTimeout = 1,
-	-- оставь только если LocalPlayer реально в списке selected:
+	DecompileTimeout = 8,        -- было 2: из-за него копились зависшие декомпиляции
+	BytecodeTimeout = 3,         -- было 1
+	CompressionLevel = 3,        -- было 9 (по умолчанию): zstd-9 в конце сильно жрёт RAM
+	IgnoreDefaultPlayerScripts = true, -- PlayerModule и т.п. - частая причина вылета декомпилятора
 	IsolateLocalPlayer = true,
 })
 end)
+
