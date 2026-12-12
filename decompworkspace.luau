@@ -4538,6 +4538,13 @@ end
 		return unpack(result)
 	end
 
+	-- ИСПРАВЛЕНО: нативный вызов decompile/getscriptbytecode нельзя отменить.
+	-- Раньше после таймаута сразу стартовал следующий вызов, пока старый всё ещё
+	-- работал внутри экзекутора. При маленьком таймауте это давало лавину
+	-- параллельных декомпиляций -> скачок CPU/RAM -> краш клиента.
+	-- Теперь одновременно выполняется максимум ОДИН вызов f.
+	local BUSY_WAIT = 5 -- сколько секунд ждём, пока зависший вызов освободится
+
 	local function makeTimeoutHandler(timeout, f, timeout_return)
 		if timeout < 0 then
 			return function(...)
@@ -4545,55 +4552,58 @@ end
 			end
 		end
 
-		local worker
-		local pendingJob
-
-		local function spawnWorker()
-			return task.spawn(function()
-				while true do
-					while not pendingJob do
-						task.wait()
-					end
-
-					local job = pendingJob
-					pendingJob = nil
-
-					local ok, result = pcall(f, unpack(job.args))
-
-					if job.isCancelled then
-						return -- this worker is retired
-					end
-
-					task.cancel(job.timeoutThread)
-
-					local thread = job.thread
-					while coroutine.status(thread) ~= "suspended" do
-						task.wait()
-					end
-
-					coroutine.resume(thread, ok, result)
-				end
-			end)
-		end
+		local running = false
 
 		return function(...)
-			local thread = coroutine.running()
-			local job = {
-				thread = thread,
-				args = { ... },
-			}
+			if running then
+				local t0 = os.clock()
+				while running and os.clock() - t0 < BUSY_WAIT do
+					task.wait(0.1)
+				end
+				if running then
+					return nil, timeout_return -- предыдущий вызов всё ещё завис: пропускаем скрипт
+				end
+			end
 
-			job.timeoutThread = task.delay(timeout, function()
-				job.isCancelled = true
-				worker = nil -- retire this worker; a fresh one spawns for the next call
+			local thread = coroutine.running()
+			local finished, yielded = false, false
+			local rok, rresult
+			local timeoutThread
+
+			running = true
+
+			timeoutThread = task.delay(timeout, function()
+				if finished then
+					return
+				end
+				finished = true
+				while coroutine.status(thread) ~= "suspended" do
+					task.wait()
+				end
 				coroutine.resume(thread, nil, timeout_return)
 			end)
 
-			if not worker then
-				worker = spawnWorker()
-			end
-			pendingJob = job
+			task.spawn(function(...)
+				local ok, result = pcall(f, ...)
+				running = false -- освобождаем слот только когда нативный вызов реально закончился
+				if finished then
+					return -- уже был таймаут, результат выбрасываем
+				end
+				finished = true
+				pcall(task.cancel, timeoutThread)
+				rok, rresult = ok, result
+				if yielded then
+					while coroutine.status(thread) ~= "suspended" do
+						task.wait()
+					end
+					coroutine.resume(thread, ok, result)
+				end
+			end, ...)
 
+			if finished then -- f завершилась синхронно
+				return rok, rresult
+			end
+			yielded = true
 			return coroutine.yield()
 		end
 	end
@@ -4642,6 +4652,7 @@ end
 		local _ldecompile_impl = function(script)
 			-- local name = scr.ClassName .. scr.Name
 			local bytecode
+			local cacheKey
 			if ScriptCache then
 				local s
 				s, bytecode = getbytecode(script)
@@ -4651,7 +4662,16 @@ end
 					if not bytecode or bytecode == "" then
 						return "-- The Script is Empty"
 					end
-					cached = ldeccache[bytecode]
+					-- ИСПРАВЛЕНО: ключ кэша = короткий хэш, а не весь байткод (экономит RAM)
+					cacheKey = bytecode
+					if type(getscripthash) == "function" then
+						local okh, h = pcall(getscripthash, script)
+						if okh and type(h) == "string" and h ~= "" then
+							cacheKey = h
+						end
+					end
+					bytecode = nil
+					cached = ldeccache[cacheKey]
 				else
 					bytecode = nil
 				end
@@ -4685,8 +4705,8 @@ end
 				output = "--[[ Failed to decompile. Reason:\n" .. (result or "") .. "\n]]"
 			end
 
-			if ScriptCache and bytecode then
-				ldeccache[bytecode] = output
+			if ScriptCache and cacheKey then
+				ldeccache[cacheKey] = output
 				if __DEBUG_MODE then
 					__DEBUG_MODE("Cached", script:GetFullName())
 				end
@@ -4695,8 +4715,38 @@ end
 			return output
 		end
 
+		-- ИСПРАВЛЕНО: страж памяти. Лимиты считаются от РАСХОДА ПАМЯТИ КЛИЕНТА на старте (МБ).
+		local MEM_SOFT_MB, MEM_HARD_MB = 800, 1800 -- подгони под свой ПК
+		local StatsService = game:GetService("Stats")
+		local function memMB()
+			local ok, v = pcall(function()
+				return StatsService:GetTotalMemoryUsageMb()
+			end)
+			return ok and v or 0
+		end
+		local memBase = memMB()
+		local function memoryTooHigh()
+			if memBase <= 0 then
+				return false
+			end
+			if memMB() - memBase > MEM_SOFT_MB then
+				if ldeccache then
+					table.clear(ldeccache)
+				end
+				pcall(collectgarbage, "collect")
+				task.wait(0.5)
+				return memMB() - memBase > MEM_HARD_MB
+			end
+			return false
+		end
+
 		-- Тонкая обёртка: инкремент прогресса поверх _ldecompile_impl
 		ldecompile = function(script)
+			if memoryTooHigh() then
+				DoneDecompile += 1
+				updateProgressBar()
+				return "-- Skipped: not enough memory (client was close to crashing)"
+			end
 			if StatusText and TotalDecompile > 0 then
 				StatusText.Text = string.format("Analyzing script: %s (%d/%d)", script.Name, DoneDecompile, TotalDecompile)
 			end
@@ -7107,3 +7157,4 @@ end
 end
 
 return synsaveinstance
+
