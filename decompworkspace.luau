@@ -3719,6 +3719,14 @@ local function synsaveinstance(...)
 local StatusText
 local ProgressBarBg      -- NEW
 local ProgressBarFill    -- NEW
+local ThemedBar = false -- true when the bar uses a theme gradient
+local BAR_THEMES = {
+	winter = { Color3.fromRGB(40, 170, 80), Color3.fromRGB(215, 45, 55) },
+	dark = { Color3.fromRGB(110, 110, 118), Color3.fromRGB(210, 210, 215) },
+	light = { Color3.fromRGB(45, 110, 240), Color3.fromRGB(130, 190, 255) },
+	cyber = { Color3.fromRGB(255, 40, 170), Color3.fromRGB(0, 230, 255) },
+	sakura = { Color3.fromRGB(240, 110, 160), Color3.fromRGB(255, 190, 215) },
+}
 local TotalDecompile, DoneDecompile = 0, 0  -- NEW
 
 -- NEW
@@ -3727,6 +3735,8 @@ local function updateProgressBar()
 	if TotalDecompile <= 0 then return end
 	local r = math.clamp(DoneDecompile / TotalDecompile, 0, 1)
 	ProgressBarFill.Size = UDim2.new(r, 0, 1, 0)
+
+	if ThemedBar then return end
 	
 	if r >= 1 then
 		ProgressBarFill.BackgroundColor3 = Color3.fromRGB(50, 200, 100) -- Спокойный зеленый при завершении
@@ -3771,6 +3781,8 @@ end
 
 		SaveCacheInterval = 0x1600 * 10,
 		ShowStatus = true,
+		Theme = "Default",
+		Snow = false,
 		KillAllScripts = false,
 		SafeMode = false,
 		BoostFPS = false,
@@ -6450,18 +6462,59 @@ return value
 		
 		local fillCorner = Instance.new("UICorner", ProgressBarFill)
 		fillCorner.CornerRadius = UDim.new(1, 0)
-		
-		local corner = Instance.new("UICorner", ProgressBarBg)
-		corner.CornerRadius = UDim.new(1, 0)
 
-		ProgressBarFill = Instance.new("Frame")
-		ProgressBarFill.Size = UDim2.new(0, 0, 1, 0)
-		ProgressBarFill.BackgroundColor3 = Color3.fromRGB(0, 150, 255) -- Спокойный синий
-		ProgressBarFill.BorderSizePixel = 0
-		ProgressBarFill.Parent = ProgressBarBg
-		
-		local fillCorner = Instance.new("UICorner", ProgressBarFill)
-		fillCorner.CornerRadius = UDim.new(1, 0)
+		local barColors = BAR_THEMES[string.lower(tostring(OPTIONS.Theme))]
+		ThemedBar = barColors ~= nil
+		if barColors then
+			ProgressBarFill.BackgroundColor3 = Color3.new(1, 1, 1)
+			local gradient = Instance.new("UIGradient")
+			gradient.Color = ColorSequence.new(barColors[1], barColors[2])
+			gradient.Parent = ProgressBarFill
+		end
+
+		-- snowflakes falling over the status text
+		if OPTIONS.Snow and string.lower(tostring(OPTIONS.Theme)) == "winter" then
+			local snow = Instance.new("Frame")
+			snow.AnchorPoint = Vector2.new(1, 0)
+			snow.Position = UDim2.new(1, -15, 0, 0)
+			snow.Size = UDim2.new(0, 280, 0, 60)
+			snow.BackgroundTransparency = 1
+			snow.ClipsDescendants = true
+			snow.ZIndex = 5
+			snow.Parent = StatusGui
+
+			local flakes = {}
+			for i = 1, 16 do
+				local size = math.random(8, 13)
+				local label = Instance.new("TextLabel")
+				label.BackgroundTransparency = 1
+				label.Size = UDim2.fromOffset(size, size)
+				label.Text = "❄"
+				label.TextSize = size
+				label.TextColor3 = Color3.new(1, 1, 1)
+				label.TextTransparency = 0.25
+				label.ZIndex = 5
+				label.Parent = snow
+				flakes[i] = { label = label, x = math.random(), y = math.random(), speed = 0.25 + math.random() * 0.35 }
+			end
+
+			local connection
+			connection = service.RunService.RenderStepped:Connect(function(dt)
+				if not snow.Parent or not StatusGui.Parent or not StatusText.Parent then
+					connection:Disconnect()
+					snow:Destroy()
+					return
+				end
+				for _, flake in flakes do
+					flake.y += flake.speed * dt
+					if flake.y > 1 then
+						flake.y = -0.2
+						flake.x = math.random()
+					end
+					flake.label.Position = UDim2.fromScale(flake.x * 0.95, flake.y)
+				end
+			end)
+		end
 
 		local function randomString()
 			local length = math.random(10, 20)
@@ -7157,4 +7210,3 @@ end
 end
 
 return synsaveinstance
-
