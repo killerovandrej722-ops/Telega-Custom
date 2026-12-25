@@ -12,7 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
--- ============ НАСТРОЙКИ ============
+-- settings
 local SETTINGS_FILE = "DecompFilesCustom_settings.json"
 
 local settingsData = {
@@ -53,15 +53,15 @@ local function saveSettings()
 	end)
 end
 
--- ============ ТЕМЫ ============
+-- themes
 local rgb = Color3.fromRGB
 
 local THEMES = {
-	Winter = { name = "Зимняя", bg = rgb(14, 24, 45), panel = rgb(24, 40, 70), row = rgb(30, 50, 84), hover = rgb(42, 68, 110), sel = rgb(150, 40, 55), text = rgb(238, 246, 255), dim = rgb(143, 170, 205), line = rgb(70, 110, 165), accent = rgb(220, 55, 70), accent2 = rgb(40, 150, 95), snow = rgb(255, 255, 255) },
-	Dark   = { name = "Тёмная", bg = rgb(24, 24, 27), panel = rgb(34, 34, 38), row = rgb(42, 42, 47), hover = rgb(54, 54, 60), sel = rgb(70, 74, 110), text = rgb(236, 236, 238), dim = rgb(148, 148, 156), line = rgb(62, 62, 70), accent = rgb(110, 115, 245), accent2 = rgb(150, 120, 245), snow = rgb(200, 200, 210) },
-	Light  = { name = "Светлая", bg = rgb(244, 246, 250), panel = rgb(255, 255, 255), row = rgb(230, 234, 242), hover = rgb(216, 223, 236), sel = rgb(184, 208, 255), text = rgb(28, 32, 42), dim = rgb(100, 108, 124), line = rgb(196, 204, 220), accent = rgb(45, 110, 240), accent2 = rgb(80, 160, 255), snow = rgb(130, 170, 230) },
-	Cyber  = { name = "Cyber", bg = rgb(10, 8, 20), panel = rgb(22, 14, 40), row = rgb(30, 20, 52), hover = rgb(46, 30, 78), sel = rgb(110, 20, 120), text = rgb(225, 255, 252), dim = rgb(130, 140, 190), line = rgb(0, 200, 220), accent = rgb(255, 40, 170), accent2 = rgb(0, 230, 255), snow = rgb(0, 240, 255) },
-	Sakura = { name = "Сакура", bg = rgb(48, 26, 40), panel = rgb(70, 38, 58), row = rgb(84, 48, 70), hover = rgb(105, 62, 88), sel = rgb(180, 72, 120), text = rgb(255, 238, 245), dim = rgb(212, 164, 188), line = rgb(150, 90, 120), accent = rgb(240, 110, 160), accent2 = rgb(255, 165, 195), snow = rgb(255, 185, 210) },
+	Winter = { name = "winter", bg = rgb(14, 24, 45), panel = rgb(24, 40, 70), row = rgb(30, 50, 84), hover = rgb(42, 68, 110), sel = rgb(150, 40, 55), text = rgb(238, 246, 255), dim = rgb(143, 170, 205), line = rgb(70, 110, 165), accent = rgb(220, 55, 70), accent2 = rgb(40, 150, 95), snow = rgb(255, 255, 255) },
+	Dark   = { name = "dark", bg = rgb(28, 28, 30), panel = rgb(36, 36, 38), row = rgb(42, 42, 45), hover = rgb(50, 50, 53), sel = rgb(68, 68, 74), text = rgb(235, 235, 235), dim = rgb(150, 150, 150), line = rgb(62, 62, 66), accent = rgb(105, 105, 112), accent2 = rgb(120, 170, 120), snow = rgb(200, 200, 205) },
+	Light  = { name = "light", bg = rgb(244, 246, 250), panel = rgb(255, 255, 255), row = rgb(230, 234, 242), hover = rgb(216, 223, 236), sel = rgb(184, 208, 255), text = rgb(28, 32, 42), dim = rgb(100, 108, 124), line = rgb(196, 204, 220), accent = rgb(45, 110, 240), accent2 = rgb(80, 160, 255), snow = rgb(130, 170, 230) },
+	Cyber  = { name = "cyber", bg = rgb(10, 8, 20), panel = rgb(22, 14, 40), row = rgb(30, 20, 52), hover = rgb(46, 30, 78), sel = rgb(110, 20, 120), text = rgb(225, 255, 252), dim = rgb(130, 140, 190), line = rgb(0, 200, 220), accent = rgb(255, 40, 170), accent2 = rgb(0, 230, 255), snow = rgb(0, 240, 255) },
+	Sakura = { name = "sakura", bg = rgb(48, 26, 40), panel = rgb(70, 38, 58), row = rgb(84, 48, 70), hover = rgb(105, 62, 88), sel = rgb(180, 72, 120), text = rgb(255, 238, 245), dim = rgb(212, 164, 188), line = rgb(150, 90, 120), accent = rgb(240, 110, 160), accent2 = rgb(255, 165, 195), snow = rgb(255, 185, 210) },
 }
 local THEME_ORDER = { "Winter", "Dark", "Light", "Cyber", "Sakura" }
 
@@ -70,7 +70,7 @@ if not THEMES[settingsData.Theme] then
 end
 local theme = THEMES[settingsData.Theme]
 
-local painters = {} -- функции перекраски, вызываются при смене темы
+local painters = {}
 
 local function onTheme(fn)
 	table.insert(painters, fn)
@@ -84,7 +84,7 @@ local function paint(obj, prop, key)
 	return obj
 end
 
--- ============ ХЕЛПЕРЫ ============
+-- helpers
 local function new(class, props, parent)
 	local obj = Instance.new(class)
 	for k, v in props do
@@ -95,7 +95,7 @@ local function new(class, props, parent)
 end
 
 local function corner(obj, radius)
-	return new("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, obj)
+	return new("UICorner", { CornerRadius = UDim.new(0, radius or 4) }, obj)
 end
 
 local function outline(obj, key, thickness, transparency)
@@ -116,7 +116,7 @@ end
 
 local function label(parent, props)
 	props.BackgroundTransparency = 1
-	props.Font = props.Font or Enum.Font.Gotham
+	props.Font = props.Font or Enum.Font.Code
 	props.TextSize = props.TextSize or 13
 	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
 	return new("TextLabel", props, parent)
@@ -125,7 +125,7 @@ end
 local selected = {}
 local connections = {}
 
--- ============ ОКНО ============
+-- window
 local gui = Instance.new("ScreenGui")
 gui.Name = "Decompile_" .. tostring(math.random(1e6, 9e6))
 gui.ResetOnSpawn = false
@@ -136,7 +136,7 @@ gui.Parent = (gethui and gethui()) or CoreGui
 local MAIN_W, MAIN_H = 480, 560
 local SET_W, GAP = 280, 10
 
--- holder - невидимая точка в центре экрана, двигает и масштабирует всё сразу
+-- everything is parented to this so it moves and scales together
 local holder = new("Frame", {
 	Size = UDim2.new(0, 0, 0, 0),
 	Position = UDim2.new(0.5, 0, 0.5, 220),
@@ -159,7 +159,7 @@ local function window(width, zindex)
 		Active = true,
 		ZIndex = zindex,
 	}, holder)
-	corner(f, 14)
+	corner(f, 6)
 	outline(f, "line", 1.5)
 	paint(f, "BackgroundColor3", "bg")
 	return f
@@ -169,7 +169,7 @@ local settingsFrame = window(SET_W, 1)
 settingsFrame.Visible = false
 local frame = window(MAIN_W, 2)
 
--- ============ СНЕГ ============
+-- snow
 local snowLayer = new("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 1 }, frame)
 local flakes = {}
 for _ = 1, 55 do
@@ -204,35 +204,22 @@ table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 	end
 end))
 
--- ============ HEADER ============
+-- header
 local header = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BorderSizePixel = 0, Active = true, ZIndex = 3 }, frame)
-corner(header, 14)
+corner(header, 6)
 paint(header, "BackgroundColor3", "panel")
--- закрываем нижние скругления шапки
-paint(new("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -14), BorderSizePixel = 0 }, header), "BackgroundColor3", "panel")
+-- square off the bottom corners
+paint(new("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 1, -6), BorderSizePixel = 0 }, header), "BackgroundColor3", "panel")
 
-local accentLine = new("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, header)
-local accentGradient = new("UIGradient", {}, accentLine)
-onTheme(function()
-	accentGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, theme.accent),
-		ColorSequenceKeypoint.new(0.5, theme.accent2),
-		ColorSequenceKeypoint.new(1, theme.accent),
-	})
-end)
+local headerLine = new("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BorderSizePixel = 0, ZIndex = 2 }, header)
+paint(headerLine, "BackgroundColor3", "line")
 
-local titleLabel = label(header, { Size = UDim2.new(1, -110, 0, 22), Position = UDim2.new(0, 16, 0, 9), Font = Enum.Font.GothamBold, TextSize = 17, ZIndex = 2 })
+local titleLabel = label(header, { Size = UDim2.new(1, -110, 0, 20), Position = UDim2.new(0, 14, 0, 10), Text = "Decompile", TextSize = 15, ZIndex = 2 })
 paint(titleLabel, "TextColor3", "text")
-local subtitle = label(header, { Size = UDim2.new(1, -110, 0, 16), Position = UDim2.new(0, 16, 0, 31), TextSize = 11, ZIndex = 2 })
+local subtitle = label(header, { Size = UDim2.new(1, -110, 0, 16), Position = UDim2.new(0, 14, 0, 30), TextSize = 11, ZIndex = 2 })
 paint(subtitle, "TextColor3", "dim")
 onTheme(function()
-	if settingsData.Theme == "Winter" then
-		titleLabel.Text = "🎄 Decompile"
-		subtitle.Text = "С Новым 2027 годом! ❄"
-	else
-		titleLabel.Text = "Decompile"
-		subtitle.Text = "выбери объекты и нажми старт"
-	end
+	subtitle.Text = settingsData.Theme == "Winter" and "happy new year 2027" or "pick objects, press start"
 end)
 
 local function headerButton(text, offset)
@@ -242,11 +229,11 @@ local function headerButton(text, offset)
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		Text = text,
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.Code,
 		TextSize = 18,
 		ZIndex = 3,
 	}, header)
-	corner(b, 9)
+	corner(b, 4)
 	paint(b, "BackgroundColor3", "row")
 	paint(b, "TextColor3", "text")
 	b.MouseEnter:Connect(function() tween(b, 0.15, { BackgroundColor3 = theme.accent }) end)
@@ -254,58 +241,46 @@ local function headerButton(text, offset)
 	return b
 end
 
-local settingsBtn = headerButton("⚙", -86)
-local closeBtn = headerButton("✕", -44)
+local settingsBtn = headerButton("=", -86)
+local closeBtn = headerButton("x", -44)
 
--- гирлянда (только в зимней теме)
-local garland = new("Frame", { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 0, 56), BackgroundTransparency = 1, ZIndex = 4 }, frame)
-local bulbColors = { rgb(255, 70, 70), rgb(255, 205, 60), rgb(70, 220, 120), rgb(80, 170, 255) }
-local bulbs = {}
-for i = 1, 18 do
+-- xmas lights
+local lights = new("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.new(0, 0, 0, 57), BackgroundTransparency = 1, ZIndex = 4 }, frame)
+local lightColors = { rgb(200, 70, 70), rgb(210, 170, 70), rgb(80, 160, 100), rgb(80, 130, 200) }
+for i = 1, 22 do
 	local bulb = new("Frame", {
-		Size = UDim2.new(0, 7, 0, 10),
-		Position = UDim2.new((i - 0.5) / 18, -3, 0, (i % 2) * 3),
+		Size = UDim2.new(0, 5, 0, 6),
+		Position = UDim2.new((i - 0.5) / 22, -2, 0, (i % 2) * 2),
 		BorderSizePixel = 0,
-		BackgroundColor3 = bulbColors[(i - 1) % #bulbColors + 1],
-	}, garland)
-	corner(bulb, 4)
-	bulbs[i] = bulb
+		BackgroundColor3 = lightColors[(i - 1) % #lightColors + 1],
+	}, lights)
+	corner(bulb, 3)
 end
 onTheme(function()
-	garland.Visible = settingsData.Theme == "Winter"
-end)
-task.spawn(function()
-	local step = 0
-	while gui.Parent do
-		step += 1
-		for i, bulb in bulbs do
-			tween(bulb, 0.4, { BackgroundTransparency = (i + step) % 2 == 0 and 0 or 0.65 })
-		end
-		task.wait(0.6)
-	end
+	lights.Visible = settingsData.Theme == "Winter"
 end)
 
--- ============ ПОИСК ============
+-- search
 local searchBox = new("TextBox", {
 	Size = UDim2.new(1, -28, 0, 34),
 	Position = UDim2.new(0, 14, 0, 74),
 	BorderSizePixel = 0,
 	Text = "",
-	PlaceholderText = "🔍 поиск по имени или классу",
-	Font = Enum.Font.Gotham,
+	PlaceholderText = "search",
+	Font = Enum.Font.Code,
 	TextSize = 13,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ClearTextOnFocus = false,
 	ZIndex = 2,
 }, frame)
-corner(searchBox, 9)
+corner(searchBox, 4)
 outline(searchBox, "line", 1, 0.4)
 paint(searchBox, "BackgroundColor3", "panel")
 paint(searchBox, "TextColor3", "text")
 paint(searchBox, "PlaceholderColor3", "dim")
 new("UIPadding", { PaddingLeft = UDim.new(0, 12) }, searchBox)
 
--- ============ СПИСОК ============
+-- list
 local scroll = new("ScrollingFrame", {
 	Size = UDim2.new(1, -28, 1, -180),
 	Position = UDim2.new(0, 14, 0, 116),
@@ -319,25 +294,23 @@ local scroll = new("ScrollingFrame", {
 paint(scroll, "ScrollBarImageColor3", "accent")
 new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
 
--- ============ КНОПКА СТАРТ ============
+-- start button
 local startBtn = new("TextButton", {
-	Size = UDim2.new(1, -28, 0, 40),
-	Position = UDim2.new(0, 14, 1, -52),
+	Size = UDim2.new(1, -28, 0, 36),
+	Position = UDim2.new(0, 14, 1, -48),
 	BorderSizePixel = 0,
-	BackgroundColor3 = Color3.new(1, 1, 1),
 	AutoButtonColor = false,
-	Text = "",
+	Text = "start",
+	Font = Enum.Font.Code,
+	TextSize = 13,
 	ZIndex = 2,
 }, frame)
-corner(startBtn, 10)
-local startGradient = new("UIGradient", {}, startBtn)
-onTheme(function()
-	startGradient.Color = ColorSequence.new(theme.accent, theme.accent2)
-end)
-local startText = label(startBtn, { Size = UDim2.new(1, 0, 1, 0), Text = "▶  СТАРТ", Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center })
-new("UIStroke", { Transparency = 0.6 }, startText)
-startBtn.MouseEnter:Connect(function() tween(startBtn, 0.15, { BackgroundTransparency = 0.15 }) end)
-startBtn.MouseLeave:Connect(function() tween(startBtn, 0.15, { BackgroundTransparency = 0 }) end)
+corner(startBtn, 4)
+outline(startBtn, "line")
+paint(startBtn, "BackgroundColor3", "panel")
+paint(startBtn, "TextColor3", "text")
+startBtn.MouseEnter:Connect(function() startBtn.BackgroundColor3 = theme.hover end)
+startBtn.MouseLeave:Connect(function() startBtn.BackgroundColor3 = theme.panel end)
 
 local function selectedCount()
 	local n = 0
@@ -347,10 +320,10 @@ end
 
 local function updateStartText()
 	local n = selectedCount()
-	startText.Text = n > 0 and ("▶  СТАРТ (" .. n .. ")") or "▶  СТАРТ"
+	startBtn.Text = n > 0 and ("start (" .. n .. ")") or "start"
 end
 
--- ============ СТРОКИ ДЕРЕВА ============
+-- tree
 local rowCount = 0
 local rows = {}
 
@@ -376,11 +349,11 @@ local function createRow(instance, depth, parentFrame, parentRow)
 		Text = "",
 		LayoutOrder = 1,
 	}, container)
-	corner(rowFrame, 7)
+	corner(rowFrame, 4)
 
 	local leftPad = depth * 16
-	local arrow = label(rowFrame, { Size = UDim2.new(0, 16, 1, 0), Position = UDim2.new(0, leftPad + 6, 0, 0), Text = "", TextSize = 11, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center })
-	local check = label(rowFrame, { Size = UDim2.new(0, 16, 1, 0), Position = UDim2.new(0, leftPad + 24, 0, 0), Text = "○", TextXAlignment = Enum.TextXAlignment.Center })
+	local arrow = label(rowFrame, { Size = UDim2.new(0, 16, 1, 0), Position = UDim2.new(0, leftPad + 6, 0, 0), Text = "", TextSize = 11, Font = Enum.Font.Code, TextXAlignment = Enum.TextXAlignment.Center })
+	local check = label(rowFrame, { Size = UDim2.new(0, 16, 1, 0), Position = UDim2.new(0, leftPad + 24, 0, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Center })
 	local nameLabel = label(rowFrame, { Size = UDim2.new(1, -leftPad - 48, 1, 0), Position = UDim2.new(0, leftPad + 46, 0, 0), Text = "", RichText = true, TextTruncate = Enum.TextTruncate.AtEnd, TextSize = 12 })
 
 	local row = {
@@ -399,7 +372,7 @@ local function createRow(instance, depth, parentFrame, parentRow)
 	function row.paint()
 		local isSel = selected[instance]
 		rowFrame.BackgroundColor3 = isSel and theme.sel or (hovering and theme.hover or theme.row)
-		check.Text = isSel and "✔" or "○"
+		check.Text = isSel and "+" or ""
 		check.TextColor3 = isSel and theme.text or theme.dim
 		arrow.TextColor3 = theme.dim
 		nameLabel.TextColor3 = theme.text
@@ -431,7 +404,7 @@ local function createRow(instance, depth, parentFrame, parentRow)
 	row.childrenFrame = childrenFrame
 
 	if row.hasChildren then
-		arrow.Text = "▶"
+		arrow.Text = ">"
 	end
 
 	local arrowBtn = new("TextButton", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(0, leftPad, 0, 0), BackgroundTransparency = 1, Text = "" }, rowFrame)
@@ -439,7 +412,7 @@ local function createRow(instance, depth, parentFrame, parentRow)
 		if not row.hasChildren then return end
 		row.userExpanded = not row.userExpanded
 		childrenFrame.Visible = row.userExpanded
-		arrow.Text = row.userExpanded and "▼" or "▶"
+		arrow.Text = row.userExpanded and "v" or ">"
 
 		if row.userExpanded and not row.childrenBuilt then
 			row.childrenBuilt = true
@@ -461,7 +434,7 @@ onTheme(function()
 	end
 end)
 
--- ============ ПОИСК ============
+-- search
 local function refreshSearch(query)
 	local q = string.lower(query)
 
@@ -482,11 +455,11 @@ local function refreshSearch(query)
 		if q == "" then
 			vis = true
 			r.childrenFrame.Visible = r.userExpanded
-			r.arrow.Text = r.hasChildren and (r.userExpanded and "▼" or "▶") or ""
+			r.arrow.Text = r.hasChildren and (r.userExpanded and "v" or ">") or ""
 		else
 			vis = r.selfMatch or r.childMatch
 			r.childrenFrame.Visible = vis
-			r.arrow.Text = r.hasChildren and "▼" or ""
+			r.arrow.Text = r.hasChildren and "v" or ""
 		end
 		r.container.Visible = vis
 		if vis and r.parentRow then
@@ -499,8 +472,8 @@ searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 	refreshSearch(searchBox.Text)
 end)
 
--- ============ ПАНЕЛЬ НАСТРОЕК ============
-local setTitle = label(settingsFrame, { Size = UDim2.new(1, -32, 0, 56), Position = UDim2.new(0, 16, 0, 0), Text = "⚙  Настройки", Font = Enum.Font.GothamBold, TextSize = 16 })
+-- settings panel
+local setTitle = label(settingsFrame, { Size = UDim2.new(1, -32, 0, 56), Position = UDim2.new(0, 16, 0, 0), Text = "settings", Font = Enum.Font.Code, TextSize = 16 })
 paint(setTitle, "TextColor3", "text")
 
 local setScroll = new("ScrollingFrame", {
@@ -522,63 +495,55 @@ local function nextSetOrder()
 end
 
 local function section(text)
-	local l = label(setScroll, { Size = UDim2.new(1, -8, 0, 20), Text = text, Font = Enum.Font.GothamBold, TextSize = 11, LayoutOrder = nextSetOrder() })
+	local l = label(setScroll, { Size = UDim2.new(1, -8, 0, 22), Text = text, TextSize = 11, LayoutOrder = nextSetOrder() })
 	paint(l, "TextColor3", "dim")
 end
 
-local function toggle(key, title, desc, callback)
-	local row = new("TextButton", { Size = UDim2.new(1, -8, 0, 46), Text = "", AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextSetOrder() }, setScroll)
-	corner(row, 9)
+local function toggle(key, title, callback)
+	local row = new("TextButton", { Size = UDim2.new(1, -8, 0, 28), Text = "", AutoButtonColor = false, BorderSizePixel = 0, LayoutOrder = nextSetOrder() }, setScroll)
+	corner(row, 4)
 	paint(row, "BackgroundColor3", "panel")
+	paint(label(row, { Size = UDim2.new(1, -40, 1, 0), Position = UDim2.new(0, 8, 0, 0), Text = title, TextSize = 12 }), "TextColor3", "text")
 
-	paint(label(row, { Size = UDim2.new(1, -64, 0, 18), Position = UDim2.new(0, 10, 0, 6), Text = title, Font = Enum.Font.GothamMedium, TextSize = 12 }), "TextColor3", "text")
-	paint(label(row, { Size = UDim2.new(1, -64, 0, 16), Position = UDim2.new(0, 10, 0, 24), Text = desc, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd }), "TextColor3", "dim")
-
-	local pill = new("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -48, 0.5, -10), BorderSizePixel = 0 }, row)
-	corner(pill, 10)
-	local knob = new("Frame", { Size = UDim2.new(0, 16, 0, 16), BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1) }, pill)
-	corner(knob, 8)
-
-	local function render(animate)
-		local on = settingsData[key]
-		local time = animate and 0.2 or 0
-		tween(pill, time, { BackgroundColor3 = on and theme.accent2 or theme.line })
-		tween(knob, time, { Position = UDim2.new(0, on and 20 or 2, 0, 2) })
+	local box = label(row, { Size = UDim2.new(0, 30, 1, 0), Position = UDim2.new(1, -32, 0, 0), TextXAlignment = Enum.TextXAlignment.Center })
+	local function render()
+		box.Text = settingsData[key] and "[x]" or "[ ]"
+		box.TextColor3 = settingsData[key] and theme.text or theme.dim
 	end
-	onTheme(function() render(false) end)
+	onTheme(render)
 
 	row.MouseButton1Click:Connect(function()
 		settingsData[key] = not settingsData[key]
-		render(true)
+		render()
 		saveSettings()
 		if callback then callback(settingsData[key]) end
 	end)
 end
 
-section("СОХРАНЕНИЕ")
-toggle("SavePlayerCharacters", "Персонажи игроков", "Добавлять персонажей в файл")
-toggle("SafeMode", "SafeMode", "Кикает тебя перед сохранением")
-toggle("Decompile", "Декомпиляция", "Декомпилировать скрипты")
-toggle("IsolatePlayers", "Объекты игроков", "Все игроки в папку Players")
-toggle("IsolateLocalPlayer", "Мой игрок", "LocalPlayer в отдельную папку")
-toggle("IgnoreDefaultPlayerScripts", "Без стандартных скриптов", "Пропускать PlayerModule и т.п.")
-toggle("NilInstances", "Nil-объекты", "Объекты без родителя")
-toggle("SaveBytecode", "Сохранять байткод", "Файл будет больше")
+section("saving")
+toggle("SavePlayerCharacters", "player characters")
+toggle("SafeMode", "safe mode (kicks you)")
+toggle("Decompile", "decompile scripts")
+toggle("IsolatePlayers", "save players")
+toggle("IsolateLocalPlayer", "save local player")
+toggle("IgnoreDefaultPlayerScripts", "skip default scripts")
+toggle("NilInstances", "nil instances")
+toggle("SaveBytecode", "save bytecode")
 
-section("ПРОИЗВОДИТЕЛЬНОСТЬ")
-toggle("BoostFPS", "BoostFPS", "Отключить 3D на время сохранения")
-toggle("KillAllScripts", "Отключить скрипты", "Остановить чужие скрипты")
-toggle("AntiIdle", "Anti-AFK", "Не кикать за бездействие")
+section("performance")
+toggle("BoostFPS", "boost fps")
+toggle("KillAllScripts", "kill all scripts")
+toggle("AntiIdle", "anti afk")
 
-section("ПРОЧЕЕ")
-toggle("ShowStatus", "Статус", "Показывать прогресс на экране")
-toggle("Anonymous", "Анонимность", "Скрыть ник и UserId в файле")
-toggle("ShutdownWhenDone", "Закрыть игру", "После успешного сохранения")
-toggle("Snow", "Снег", "Падающий снег в окне", function(on)
+section("other")
+toggle("ShowStatus", "show status")
+toggle("Anonymous", "anonymous")
+toggle("ShutdownWhenDone", "close game when done")
+toggle("Snow", "snow", function(on)
 	snowLayer.Visible = on
 end)
 
-section("ТЕМА")
+section("theme")
 local themeGrid = new("Frame", { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextSetOrder() }, setScroll)
 new("UIGridLayout", { CellSize = UDim2.new(0.5, -3, 0, 32), CellPadding = UDim2.new(0, 6, 0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, themeGrid)
 
@@ -593,18 +558,18 @@ end
 
 for i, key in THEME_ORDER do
 	local t = THEMES[key]
-	local b = new("TextButton", { Text = t.name, Font = Enum.Font.GothamBold, TextSize = 12, BorderSizePixel = 0, AutoButtonColor = false, BackgroundColor3 = t.panel, TextColor3 = t.text, LayoutOrder = i }, themeGrid)
-	corner(b, 8)
+	local b = new("TextButton", { Text = t.name, Font = Enum.Font.Code, TextSize = 12, BorderSizePixel = 0, AutoButtonColor = false, BackgroundColor3 = t.panel, TextColor3 = t.text, LayoutOrder = i }, themeGrid)
+	corner(b, 4)
 	local s = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = t.accent }, b)
 	onTheme(function()
-		s.Thickness = settingsData.Theme == key and 2.5 or 0.5
+		s.Thickness = settingsData.Theme == key and 2 or 0
 	end)
 	b.MouseButton1Click:Connect(function()
 		applyTheme(key)
 	end)
 end
 
--- ============ АНИМАЦИИ ============
+-- open / close
 local settingsOpen = false
 local settingsToken = 0
 local closing = false
@@ -617,7 +582,7 @@ local function setSettingsOpen(open)
 	if open then
 		settingsFrame.Visible = true
 	end
-	-- главное окно чуть уезжает влево, настройки выезжают из середины вправо
+	-- main shifts left, settings slides out to the right
 	tween(frame, 0.45, { Position = UDim2.new(0, open and -(SET_W + GAP) / 2 or 0, 0, 0) }, ease)
 	local t = tween(settingsFrame, 0.45, { Position = UDim2.new(0, open and (MAIN_W + GAP) / 2 or 0, 0, 0) }, ease)
 	if not open then
@@ -640,8 +605,8 @@ local function closeGui()
 		setSettingsOpen(false)
 		task.wait(0.25)
 	end
-	tween(holder, 0.35, { Position = UDim2.new(0.5, 0, 0.5, 220) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	tween(uiScale, 0.35, { Scale = 0.05 }, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
+	tween(holder, 0.35, { Position = UDim2.new(0.5, 0, 0.5, 220) }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+	tween(uiScale, 0.35, { Scale = 0.05 }, Enum.EasingStyle.Quart, Enum.EasingDirection.In).Completed:Wait()
 	for _, c in connections do
 		c:Disconnect()
 	end
@@ -650,7 +615,7 @@ end
 
 closeBtn.MouseButton1Click:Connect(closeGui)
 
--- ============ ПЕРЕТАСКИВАНИЕ (мышь и тач) ============
+-- drag
 do
 	local dragInput, dragStart, startPos
 
@@ -675,7 +640,7 @@ do
 	end))
 end
 
--- ============ СТАРТ ============
+-- start
 startBtn.MouseButton1Click:Connect(function()
 	if closing then return end
 	local list = {}
@@ -683,7 +648,7 @@ startBtn.MouseButton1Click:Connect(function()
 		table.insert(list, inst)
 	end
 	if #list == 0 then
-		startText.Text = "Сначала выбери объекты!"
+		startBtn.Text = "nothing selected"
 		task.delay(1.5, updateStartText)
 		return
 	end
@@ -707,7 +672,7 @@ startBtn.MouseButton1Click:Connect(function()
 	synsaveinstance(options)
 end)
 
--- ============ ЗАПОЛНЕНИЕ СПИСКА ============
+-- roots
 local roots = {}
 for _, serviceName in { "Workspace", "ReplicatedStorage", "StarterPlayer", "StarterGui", "Lighting", "SoundService", "ReplicatedFirst", "MaterialService" } do
 	table.insert(roots, game:GetService(serviceName))
@@ -721,11 +686,11 @@ end
 
 task.spawn(function()
 	for _, root in roots do
-		createRow(root, 0, scroll, nil) -- только корень, дети — по клику
+		createRow(root, 0, scroll, nil)
 		task.wait()
 	end
 end)
 
--- ============ ОТКРЫТИЕ: вылетает из-под середины экрана ============
-tween(holder, 0.6, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Back)
-tween(uiScale, 0.6, { Scale = fitScale() }, Enum.EasingStyle.Back)
+-- open animation
+tween(holder, 0.6, { Position = UDim2.new(0.5, 0, 0.5, 0) }, Enum.EasingStyle.Quart)
+tween(uiScale, 0.6, { Scale = fitScale() }, Enum.EasingStyle.Quart)
