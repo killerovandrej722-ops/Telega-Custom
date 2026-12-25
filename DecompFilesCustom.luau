@@ -2,7 +2,7 @@ local Params = {
 	RepoURL = "https://raw.githubusercontent.com/killerovandrej722-ops/Telega-Custom/refs/heads/main/",
 	SSI = "decompworkspace",
 }
-local ssiSource = game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=111", true)
+local ssiSource = game:HttpGet(Params.RepoURL .. Params.SSI .. ".luau?v=112", true)
 local synsaveinstance = loadstring(ssiSource, Params.SSI)()
 
 local Players = game:GetService("Players")
@@ -241,7 +241,17 @@ local function headerButton(text, offset)
 	return b
 end
 
-local settingsBtn = headerButton("=", -86)
+local settingsBtn = headerButton("", -86)
+local settingsIcon = new("ImageLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	Size = UDim2.new(0, 20, 0, 20),
+	BackgroundTransparency = 1,
+	-- rbxthumb works with both image and decal ids
+	Image = "rbxthumb://type=Asset&id=110481567543062&w=150&h=150",
+	ZIndex = 4,
+}, settingsBtn)
+paint(settingsIcon, "ImageColor3", "text")
 local closeBtn = headerButton("x", -44)
 
 -- xmas lights
@@ -576,6 +586,7 @@ local closing = false
 
 local function setSettingsOpen(open)
 	settingsOpen = open
+	tween(settingsIcon, 0.45, { Rotation = open and 180 or 0 }, Enum.EasingStyle.Quint)
 	settingsToken += 1
 	local token = settingsToken
 	local ease = Enum.EasingStyle.Quint
