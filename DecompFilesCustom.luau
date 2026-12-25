@@ -254,18 +254,64 @@ local settingsIcon = new("ImageLabel", {
 paint(settingsIcon, "ImageColor3", "text")
 local closeBtn = headerButton("x", -44)
 
--- xmas lights
-local lights = new("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.new(0, 0, 0, 57), BackgroundTransparency = 1, ZIndex = 4 }, frame)
-local lightColors = { rgb(200, 70, 70), rgb(210, 170, 70), rgb(80, 160, 100), rgb(80, 130, 200) }
-for i = 1, 22 do
-	local bulb = new("Frame", {
-		Size = UDim2.new(0, 5, 0, 6),
-		Position = UDim2.new((i - 0.5) / 22, -2, 0, (i % 2) * 2),
+-- xmas lights: sagging wire with bulbs that blink a bit
+local lights = new("Frame", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 0, 56), BackgroundTransparency = 1, ZIndex = 4 }, frame)
+
+local function wire(x1, y1, x2, y2)
+	local dx, dy = x2 - x1, y2 - y1
+	new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2),
+		Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) + 1, 1),
+		Rotation = math.deg(math.atan2(dy, dx)),
 		BorderSizePixel = 0,
-		BackgroundColor3 = lightColors[(i - 1) % #lightColors + 1],
+		BackgroundColor3 = rgb(60, 95, 70),
+		ZIndex = 4,
 	}, lights)
-	corner(bulb, 3)
 end
+
+local lightColors = { rgb(235, 75, 70), rgb(245, 195, 70), rgb(80, 200, 120), rgb(85, 155, 240) }
+local bulbs = {}
+local SPANS, STEPS = 4, 10
+local spanWidth = MAIN_W / SPANS
+
+for span = 0, SPANS - 1 do
+	local function point(t)
+		return (span + t) * spanWidth, 1 + 5 * 4 * t * (1 - t)
+	end
+
+	for i = 1, STEPS do
+		local x1, y1 = point((i - 1) / STEPS)
+		local x2, y2 = point(i / STEPS)
+		wire(x1, y1, x2, y2)
+	end
+
+	for i = 1, 5 do
+		local x, y = point((i - 0.5) / 5)
+		local color = lightColors[#bulbs % #lightColors + 1]
+
+		-- cap
+		new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(3, 3), BorderSizePixel = 0, BackgroundColor3 = rgb(70, 75, 70), ZIndex = 5 }, lights)
+
+		local glow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y + 7), Size = UDim2.fromOffset(13, 13), BorderSizePixel = 0, BackgroundColor3 = color, BackgroundTransparency = 0.8, ZIndex = 4 }, lights)
+		corner(glow, 7)
+		local bulb = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y + 3), Size = UDim2.fromOffset(6, 9), BorderSizePixel = 0, BackgroundColor3 = color, ZIndex = 5 }, lights)
+		corner(bulb, 3)
+
+		table.insert(bulbs, { bulb = bulb, glow = glow, phase = math.random() * math.pi * 2, speed = 1.5 + math.random() * 2 })
+	end
+end
+
+table.insert(connections, RunService.RenderStepped:Connect(function()
+	if not lights.Visible then return end
+	local now = os.clock()
+	for _, b in bulbs do
+		local dim = math.max(0, math.sin(now * b.speed + b.phase)) ^ 3
+		b.bulb.BackgroundTransparency = dim * 0.55
+		b.glow.BackgroundTransparency = 0.78 + dim * 0.22
+	end
+end))
+
 onTheme(function()
 	lights.Visible = settingsData.Theme == "Winter"
 end)
