@@ -30,7 +30,6 @@ local settingsData = {
 	AntiIdle = true,
 	Anonymous = false,
 	ShutdownWhenDone = false,
-	Snow = true,
 	Theme = "Winter",
 }
 
@@ -189,7 +188,9 @@ for _ = 1, 55 do
 		phase = math.random() * math.pi * 2,
 	})
 end
-snowLayer.Visible = settingsData.Snow
+onTheme(function()
+	snowLayer.Visible = settingsData.Theme == "Winter"
+end)
 
 table.insert(connections, RunService.RenderStepped:Connect(function(dt)
 	if not snowLayer.Visible then return end
@@ -595,9 +596,6 @@ section("other")
 toggle("ShowStatus", "show status")
 toggle("Anonymous", "anonymous")
 toggle("ShutdownWhenDone", "close game when done")
-toggle("Snow", "snow", function(on)
-	snowLayer.Visible = on
-end)
 
 section("theme")
 local themeGrid = new("Frame", { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextSetOrder() }, setScroll)
@@ -719,7 +717,7 @@ startBtn.MouseButton1Click:Connect(function()
 		CompressionLevel = 3,
 	}
 	for key, value in settingsData do
-		options[key] = value -- Theme and Snow also style the progress bar
+		options[key] = value -- Theme also styles the progress bar
 	end
 
 	closeGui()
