@@ -3782,7 +3782,6 @@ end
 		SaveCacheInterval = 0x1600 * 10,
 		ShowStatus = true,
 		Theme = "Default",
-		Snow = false,
 		KillAllScripts = false,
 		SafeMode = false,
 		BoostFPS = false,
@@ -6473,7 +6472,7 @@ return value
 		end
 
 		-- snowflakes falling over the status text
-		if OPTIONS.Snow and string.lower(tostring(OPTIONS.Theme)) == "winter" then
+		if string.lower(tostring(OPTIONS.Theme)) == "winter" then
 			local snow = Instance.new("Frame")
 			snow.AnchorPoint = Vector2.new(1, 0)
 			snow.Position = UDim2.new(1, -15, 0, 0)
