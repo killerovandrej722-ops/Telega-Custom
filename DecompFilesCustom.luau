@@ -662,9 +662,7 @@ startBtn.MouseButton1Click:Connect(function()
 		CompressionLevel = 3,
 	}
 	for key, value in settingsData do
-		if key ~= "Theme" and key ~= "Snow" then
-			options[key] = value
-		end
+		options[key] = value -- Theme and Snow also style the progress bar
 	end
 
 	closeGui()
